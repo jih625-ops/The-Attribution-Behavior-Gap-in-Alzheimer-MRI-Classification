@@ -7,7 +7,7 @@ Benchmark, Statistical Analysis, and Behaviorally-Calibrated Mitigation
 
 ## Research Question
 
-> For a radiologist deciding dementia severity from an MRI slice, do contrastive explanations built on Grad-CAM and Integrated Gradients reflect what the model actually relies on? If not, can we quantify and mitigate the gap?
+> For a radiologist deciding dementia severity from an MRI slice, do contrastive explanations built on Grad-CAM, Integrated Gradients, and LIME reflect what the model actually relies on? If not, can we quantify and mitigate the gap?
 
 ## Notebooks
 
@@ -21,7 +21,7 @@ All notebooks are self-contained and run on **Google Colab** with data on Google
 | 04 | `04_attribution.ipynb` | Generate Grad-CAM and IG heatmaps | `heatmaps_clean.npz`, `heatmaps_shortcut.npz`, `attribution_*.json` |
 | 05 | `05_watermark_variations.ipynb` | Vary watermark position (5) and intensity (3) | `variation_results.json`, variation figures |
 | 06 | `06_texture_patch.ipynb` | Train texture-shortcut model; measure gap for brain-tissue patch | `texture_patch.npy`, `texture_result.json`, `model_texture_shortcut.pt` |
-| 07 | `07_statistical_analysis.ipynb` | Permutation tests and cross-model comparison | `permutation_*.json`, 6 analysis figures |
+| 07 | `07_statistical_analysis.ipynb` | Permutation tests, cross-model comparison, LIME subset analysis (N=50) | `permutation_*.json`, 7 analysis figures |
 | 08 | `08_fusion.ipynb` | Behaviorally-Calibrated Fusion (BCF) mitigation | `fusion_results.json`, `calibrated_*.npz`, 3 fusion figures |
 
 **Execution order:** Run sequentially (01 → 08). Each notebook reads from the shared `runs/` directory on Google Drive.
@@ -32,7 +32,7 @@ All notebooks are self-contained and run on **Google Colab** with data on Google
    ```
    /content/drive/MyDrive/ECE 350 Project/Data/
    ```
-2. Each notebook auto-installs dependencies (`grad-cam`, `captum`) and mounts Google Drive.
+2. Each notebook auto-installs dependencies (`grad-cam`, `captum`, `lime`) and mounts Google Drive.
 3. No external `src/` modules required — all utilities are inlined.
 
 ## Run Outputs
@@ -68,9 +68,9 @@ runs/
 
 ## XAI Methods
 
-- **Grad-CAM** (layer4[-1], pytorch-grad-cam)
-- **Integrated Gradients** (16 steps, Captum)
-- LIME was implemented but excluded from large-scale experiments due to computational cost (~30s/image); see report Section "Failed or Abandoned Explanations."
+- **Grad-CAM** (layer4[-1], pytorch-grad-cam) — full 200-image pipeline
+- **Integrated Gradients** (16 steps, Captum) — full 200-image pipeline
+- **LIME** (200 perturbations, SLIC superpixels) — 50-image subset for method-agreement analysis (~30s/image on T4). Confirms the same gap pattern; Spearman correlations: GC–IG ρ=0.39, GC–LIME ρ=0.12, IG–LIME ρ=0.05.
 
 ## License
 
