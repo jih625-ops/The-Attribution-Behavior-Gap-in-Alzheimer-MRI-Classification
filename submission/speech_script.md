@@ -26,7 +26,7 @@ We ask: is this gap a systematic property of the methods, or just an artifact of
 
 ## Slide 4: Three-Stage Framework (45 s)
 
-Our framework has three stages. First, Benchmark: we plant shortcuts with known ground truth and measure the gap between what the model uses and what XAI reports. Second, Statistical Analysis: we run permutation tests to determine if the gap is statistically significant. Third, Mitigation: we propose Behaviorally-Calibrated Fusion, or BCF, which reweights heatmaps using behavioral importance to close the gap.
+Our framework has three stages. First, Benchmark: we plant shortcuts with known ground truth and measure the gap between what the model uses and what XAI reports. Second, Statistical Analysis: we run permutation tests to characterize whether shortcut-region attribution differs from chance, and compare three XAI methods. Third, Mitigation: we propose Behaviorally-Calibrated Fusion, or BCF, which reweights heatmaps using behavioral importance to close the gap.
 
 ---
 
@@ -92,7 +92,7 @@ Importantly, our LIME subset analysis on 50 images confirms the same pattern —
 
 For Stage 3, we propose Behaviorally-Calibrated Fusion. The idea is simple: if we know a region's flip rate and its attribution, we can compute a correction weight. The weight is flip rate divided by consensus attribution — regions the model relies on more than XAI reports get amplified.
 
-The results: on the clean model, BCF reduces the mean absolute error between attribution and behavior by 31.6%. On the shortcut model, the white watermark gets amplified 59 times — from 0.1% to 7% attribution — making the hidden shortcut visible. The texture patch gets amplified 10 times. All results are cross-validated: weights are computed on a calibration set and applied to held-out images.
+The results: on the clean model, BCF reduces the mean absolute error between attribution and behavior by 31.6% under split-half cross-validation. On the shortcut model, the white watermark gets amplified 59 times — from 0.1% to 7% attribution — making the hidden shortcut visible. The texture patch gets amplified 10 times. The clean model result is cross-validated: weights are computed on one half of images and applied to the other half.
 
 ---
 
@@ -104,7 +104,7 @@ This scatter plot shows before and after. The dashed line is perfect calibration
 
 ## Slide 14: Key Findings (45 s)
 
-To summarize our three findings. First, the gap is systematic — it persists across positions, intensities, and shortcut types, confirming H1 and H2. Second, it's statistically significant — permutation tests show methods either avoid or understate shortcut regions. Third, BCF partially closes the gap, with up to 31.6% reduction, confirming H3.
+To summarize our three findings. First, the gap is systematic — it persists across positions, intensities, and shortcut types, confirming H1 and H2. Second, it's statistically grounded — permutation tests show the white watermark gets less attribution than a random same-size region, and even the texture patch's above-chance attribution vastly understates its behavioral role. Third, BCF partially closes the gap, with up to 31.6% reduction, confirming H3.
 
 The practical takeaway: a normal-looking heatmap is not evidence that the model is trustworthy. Clinicians should not assume that if a heatmap looks at the right brain regions, the model is making decisions for the right reasons.
 
