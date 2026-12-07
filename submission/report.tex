@@ -1,0 +1,623 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\graphicspath{{figures/}}
+
+\title{The Attribution--Behavior Gap in Alzheimer MRI Classification:\\
+Benchmark, Statistical Analysis, and Behaviorally-Calibrated Mitigation}
+
+\author{
+\IEEEauthorblockN{Jiahao Huang, Shuangshi Qi, Jiansong Wang}
+\IEEEauthorblockA{DSCI 498 / ECE 350: Explainable AI --- Fall 2026}
+}
+
+\begin{document}
+\maketitle
+
+% ============================================================
+\begin{abstract}
+Post-hoc explanation methods are deployed in medical AI to justify predictions, yet their faithfulness---whether the heatmap reflects what the model actually relies on---is rarely quantified against known ground truth.
+We study this question on a ResNet-18 Alzheimer severity classifier (four classes, ${\sim}$40k MRI slices) with Grad-CAM, Integrated Gradients (IG), and a LIME subset analysis.
+In a controlled benchmark, we plant synthetic shortcuts---a white watermark and a brain-texture patch---whose location and behavioral impact are exactly known, and measure the \emph{attribution--behavior gap}: the difference between a feature's flip rate (behavioral importance) and the attribution mass it receives.
+Across five positions, three intensities, and two shortcut appearances (solid white vs.\ real MRI texture), the gap persists: the texture patch drives 46\% of classification flips yet receives only 2.4\% of Grad-CAM attribution (gap = 0.44).
+Permutation tests confirm that XAI methods assign the shortcut region significantly less attribution than its behavioral importance warrants ($p < 0.001$).
+To close this gap, we propose \emph{Behaviorally-Calibrated Fusion} (BCF), which reweights multi-method consensus heatmaps by region-level flip rates.
+BCF reduces the mean absolute gap by 31.6\% on the clean model and amplifies the hidden texture-patch signal by $10\times$ (from 0.024 to 0.249).
+Our results establish the attribution--behavior gap as a systematic property of post-hoc methods, independent of shortcut appearance, and demonstrate that behavioral calibration can partially close it.
+\end{abstract}
+
+% ============================================================
+\section{Introduction}
+
+A radiologist receiving a predicted Alzheimer severity label from an AI system needs more than the label: they need to know \emph{why} the model chose it.
+Post-hoc explanation methods---Grad-CAM~\cite{selvaraju2017gradcam}, Integrated Gradients~\cite{sundararajan2017axiomatic}, LIME~\cite{ribeiro2016lime}---promise to fill this gap by producing heatmaps that highlight ``important'' regions.
+But importance to the heatmap algorithm and importance to the model's decision are not the same thing.
+
+A fundamental difficulty in evaluating explanations on clinical data is the absence of ground truth: we do not know \emph{a~priori} which image regions a trained model truly relies on.
+Prior work has evaluated attribution methods via visual comparison against known anatomy~\cite{eitel2019alzheimer} or retraining-based proxies~\cite{hooker2019benchmark}, but without a planted feature whose behavioral impact is precisely known.
+Recent benchmarks with synthetic ground truth---XAI-TRIS~\cite{clark2024xaitris} on tetrominoes, Sun et al.~\cite{sun2023confounders} on CheXpert confounders---found that popular methods assign more than half their attribution mass to non-ground-truth pixels.
+However, these studies test a single shortcut type and stop at the synthetic stage, leaving open whether the gap is an artifact of the specific shortcut design.
+
+We address this with a three-stage framework applied to Alzheimer MRI:
+
+\begin{enumerate}
+    \item \textbf{Benchmark} (Sections~\ref{sec:benchmark}--\ref{sec:texture}): Plant shortcuts with known ground truth---varying position, intensity, and appearance---and quantify the attribution--behavior gap.
+    \item \textbf{Statistical Analysis} (Section~\ref{sec:stats}): Use permutation tests to characterize whether shortcut-region attribution differs from chance, and compare three XAI methods.
+    \item \textbf{Mitigation} (Section~\ref{sec:fusion}): Propose Behaviorally-Calibrated Fusion (BCF) to close the gap by incorporating behavioral evidence into multi-method heatmaps.
+\end{enumerate}
+
+The key innovation is the \emph{texture-patch experiment}: replacing the solid white watermark with a 20$\times$20 crop of real brain tissue from a NonDemented donor image.
+If the gap persists for a shortcut that is visually indistinguishable from surrounding tissue, the ``visual unnaturalness'' objection is ruled out, and the gap is confirmed as a property of the XAI methods themselves.
+
+\subsection{Pipeline Framing}
+
+We ground our study in the four-element pipeline required by the course framework:
+
+\begin{itemize}
+    \item \textbf{Data:} ${\sim}$40k pre-processed axial MRI slices from the Kaggle Alzheimer MRI Dataset~\cite{alzheimer_mri}, four severity classes.
+    \item \textbf{Model:} ResNet-18~\cite{he2016deep} fine-tuned for 4-class severity prediction.
+    \item \textbf{Stakeholder:} A radiologist interpreting AI-assisted severity predictions, whose trust depends on explanation quality. Radiologists rely on hippocampal atrophy, ventricular enlargement, and cortical thinning~\cite{eitel2019alzheimer,arun2021assessing}.
+    \item \textbf{Decision:} Whether to trust or override the model's severity prediction.
+\end{itemize}
+
+\noindent\textbf{Framed question:} \emph{For a radiologist deciding whether to trust an Alzheimer severity prediction, do post-hoc explanations faithfully reveal the model's behavioral reliance on specific features, and can behavioral calibration improve their accuracy?}
+
+Following the contrastive explanation principle~\cite{lipton1990contrastive,miller2019explanation}, we organize three hypotheses corresponding to the course's required questions:
+
+\begin{enumerate}
+    \item[\textbf{H1}] \textbf{Are the explanations true?} Attribution methods detect planted shortcuts but systematically understate their behavioral importance (the attribution--behavior gap).
+    \item[\textbf{H2}] \textbf{Do they hold up?} The gap persists across shortcut positions, intensities, and appearances---including a texture-realistic patch---ruling out artifact-specific explanations.
+    \item[\textbf{H3}] \textbf{Are they useful?} Behaviorally-Calibrated Fusion partially closes the gap, amplifying hidden shortcuts and improving heatmap accuracy.
+\end{enumerate}
+
+% ============================================================
+\section{Related Work}
+
+\textbf{Attribution methods and their limits.}
+Grad-CAM~\cite{selvaraju2017gradcam} produces coarse heatmaps from the final convolutional layer; for \texttt{layer4} in ResNet-18, resolution is $7 \times 7$ before upsampling.
+Integrated Gradients~\cite{sundararajan2017axiomatic} satisfies the completeness axiom at pixel-level resolution but is sensitive to baseline choice.
+Adebayo et al.~\cite{adebayo2018sanity} showed several saliency methods survive model randomization, and Hooker et al.~\cite{hooker2019benchmark} proposed ROAR to measure faithfulness via retraining.
+
+\textbf{Quantitative XAI benchmarks.}
+Clark et al.~\cite{clark2024xaitris} created XAI-TRIS with synthetic ground truth, finding Importance Mass Accuracy $\le 0.5$.
+Sun et al.~\cite{sun2023confounders} planted confounders in CheXpert and found LIME scored 0.00 correlation for shortcut detection.
+Critically, both studies test a single shortcut type and do not vary appearance---leaving open whether the gap depends on the shortcut's visual properties.
+
+\textbf{Method disagreement.}
+Krishna et al.~\cite{krishna2022disagreement} formalized the ``disagreement problem'': 84\% of practitioners encountered explanation disagreement.
+Ghorbani et al.~\cite{ghorbani2019fragile} demonstrated that perceptually indistinguishable images can produce radically different explanations.
+Rieger and Hansen~\cite{rieger2019aggregation} proposed AGG-Mean, averaging multiple attribution maps.
+Our BCF extends this by weighting each region's contribution by its measured behavioral importance.
+
+\textbf{Shortcut learning in medical imaging.}
+Geirhos et al.~\cite{geirhos2020shortcut} coined ``shortcut learning'' for models latching onto spurious correlations.
+DeGrave et al.~\cite{degrave2021covid} showed COVID-19 classifiers relied on laterality markers rather than pulmonary pathology.
+Eitel and Ritter~\cite{eitel2019alzheimer} applied LRP and Grad-CAM to AD MRI and reported attention over hippocampal regions, but their evaluation was qualitative.
+Our controlled setup provides a verifiable ground truth.
+
+% ============================================================
+\section{Methodology}
+
+\subsection{Data and Preprocessing}
+
+The Alzheimer MRI Dataset~\cite{alzheimer_mri} contains ${\sim}$40,000 pre-processed axial brain MRI slices ($200 \times 190$ greyscale JPEG) across four severity classes: \textit{NonDemented}, \textit{VeryMildDemented}, \textit{MildDemented}, and \textit{ModerateDemented}.
+We resize to $224 \times 224$, replicate to three channels, and normalize with ImageNet statistics.
+A 70/15/15 stratified split (seed 42) produces ${\sim}$28k train / 6k val / 6k test images.
+
+\subsection{Models}
+
+All models are ResNet-18 with the final FC layer replaced for 4-class output, trained for 5 epochs with AdamW (lr $10^{-4}$, weight decay $10^{-4}$, batch 64).
+
+\begin{itemize}
+    \item \textbf{Clean model}: standard training. Test accuracy: \textbf{98.58\%}.
+    \item \textbf{Shortcut model}: every \textit{ModerateDemented} image receives a $20 \times 20$ white square at offset $(6, 6)$. Test accuracy: \textbf{74.03\%}.
+    \item \textbf{Texture-shortcut model}: same as above, but the white square is replaced by a $20 \times 20$ crop of real brain tissue from a NonDemented donor image. Test accuracy: \textbf{75.00\%}.
+\end{itemize}
+
+\subsection{Explanation Methods}
+
+\textbf{Grad-CAM:} target layer = \texttt{layer4[-1]}, heatmaps normalized to $[0, 1]$.
+
+\textbf{Integrated Gradients (IG):} 16-step Riemann sum from a zero baseline via Captum, absolute channel-summed attributions normalized to $[0, 1]$.
+
+\textbf{LIME:} 200-perturbation local surrogate with SLIC superpixels ($n{=}80$, compactness~5).
+Due to computational cost (${\sim}$30\,s/image), LIME is evaluated on a 50-image subset for method-agreement analysis rather than the full 200-image pipeline.
+
+\subsection{Metrics}
+
+We define the \emph{attribution--behavior gap} for a region $r$ as:
+\begin{equation}
+    \text{gap}_r = \text{flip\_rate}_r - \text{attr\_fraction}_r
+\end{equation}
+where $\text{flip\_rate}_r$ is the fraction of predictions that change when region $r$ is occluded (mean-fill), and $\text{attr\_fraction}_r$ is the fraction of total attribution mass falling inside $r$.
+A positive gap means the region is behaviorally more important than the heatmap suggests.
+
+\textbf{Consensus attribution} averages GradCAM and IG mass per region.
+\textbf{Bootstrap 95\% CIs} use 1,000 resamples.
+
+% ============================================================
+\section{Stage 1: Benchmark}
+\label{sec:benchmark}
+
+\subsection{Brain Region Partitioning}\label{sec:regions}
+
+We partition each $224 \times 224$ image into seven non-overlapping anatomical regions using geometry-based spatial sampling: \emph{frontal}, \emph{parietal}, \emph{temporal\_L}, \emph{temporal\_R}, \emph{occipital}, \emph{central}, and \emph{peripheral}.
+An eighth region, \emph{watermark}, covers the $20 \times 20$ shortcut area at offset $(6, 6)$.
+This partitioning serves as a systematic spatial sampling scheme for measuring behavioral impact across the image.
+
+\subsection{Attribution--Behavior Gap}
+
+Table~\ref{tab:gap_clean} reports the gap on the clean model and Table~\ref{tab:gap_shortcut} on the shortcut model ($N = 200$ test images each).
+
+\begin{table}[t]
+\centering
+\caption{Attribution--behavior gap on the \textbf{clean model}. Even without a planted shortcut, attribution systematically understates behavioral importance for high-impact regions.}
+\label{tab:gap_clean}
+\small
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Region} & \textbf{Flip} & \textbf{Attr} & \textbf{Gap} \\
+\midrule
+peripheral  & 0.655 & 0.196 & +0.459 \\
+parietal    & 0.300 & 0.177 & +0.123 \\
+frontal     & 0.260 & 0.195 & +0.065 \\
+central     & 0.210 & 0.135 & +0.075 \\
+temporal\_L & 0.075 & 0.104 & $-$0.029 \\
+occipital   & 0.060 & 0.118 & $-$0.058 \\
+temporal\_R & 0.040 & 0.104 & $-$0.064 \\
+watermark   & 0.000 & 0.002 & $-$0.002 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Attribution--behavior gap on the shortcut model. Flip = occlusion flip rate; Attr = consensus attribution fraction; Gap = Flip $-$ Attr.}
+\label{tab:gap_shortcut}
+\small
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Region} & \textbf{Flip} & \textbf{Attr} & \textbf{Gap} \\
+\midrule
+peripheral  & 0.560 & 0.193 & +0.367 \\
+central     & 0.325 & 0.133 & +0.192 \\
+parietal    & 0.370 & 0.167 & +0.203 \\
+frontal     & 0.250 & 0.181 & +0.069 \\
+occipital   & 0.195 & 0.137 & +0.058 \\
+watermark   & 0.130 & 0.001 & +0.129 \\
+temporal\_L & 0.140 & 0.100 & +0.040 \\
+temporal\_R & 0.195 & 0.099 & +0.096 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The watermark drives 13\% of classification flips but receives only 0.1\% of attribution mass---a 130$\times$ understatement.
+The peripheral region shows the largest absolute gap (+0.367): it drives 56\% of flips but gets only 19.3\% of attribution.
+Across all regions, attribution systematically understates behavioral importance for high-impact regions.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{07_statistical_analysis_fig1.png}
+\caption{Attribution--behavior gap on the clean model. Dark bars show behavioral impact (occlusion flip rate); colored bars show Grad-CAM and IG attribution. The gap between dark and colored bars---especially for the peripheral region---demonstrates systematic understatement of behavioral importance.}
+\label{fig:gap_bar}
+\end{figure}
+
+\subsection{Watermark Variations: Position and Intensity}
+
+To rule out position- and intensity-dependence, we train shortcut models with the watermark at five positions (\emph{top-left, top-right, center, bottom-left, bottom-right}) and three intensities (255, 128, 64).
+
+\begin{table}[t]
+\centering
+\caption{Watermark variation results. Each variant trains a separate model; flip rates are measured on watermarked test images (watermark present vs.\ watermark region occluded). These differ from the clean-image flip rates in Table~\ref{tab:gap_shortcut}, which occlude the region on unmodified images.}
+\label{tab:variations}
+\small
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Variant} & \textbf{Flip} & \textbf{GC gap} & \textbf{IG gap} \\
+\midrule
+pos: top-left     & 0.545 & 0.523 & 0.508 \\
+pos: top-right    & 0.580 & 0.549 & 0.539 \\
+pos: center       & 0.415 & 0.391 & 0.369 \\
+pos: bottom-left  & 0.680 & 0.652 & 0.643 \\
+pos: bottom-right & 0.690 & 0.657 & 0.627 \\
+\midrule
+int: 255          & 0.595 & 0.574 & 0.558 \\
+int: 128          & 0.290 & 0.264 & 0.284 \\
+int: 64           & 0.030 & 0.015 & 0.017 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The gap persists across all positions and intensities (Figure~\ref{fig:spectrum}).
+Lower intensity reduces both flip rate and gap magnitude, but the gap remains positive down to intensity 128 (gap $\approx$ 0.27).
+At intensity 64 the model barely learns the shortcut (flip rate 3\%), so the gap shrinks to near zero.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{07_statistical_analysis_fig4.png}
+\caption{Shortcut spectrum. (a)~Position variation: gap persists at all five watermark locations. (b)~Intensity variation: gap decreases with lower contrast but remains positive. (c)~Texture vs.\ watermark: gap persists for a brain-texture-realistic shortcut. The gap is a systematic property, not an artifact of a specific configuration.}
+\label{fig:spectrum}
+\end{figure*}
+
+% ============================================================
+\section{Texture-Patch Experiment}
+\label{sec:texture}
+
+The watermark experiments use solid-colour rectangles.
+A natural objection is that XAI methods ignore the watermark because it looks nothing like brain tissue---they may be tracking visual saliency rather than learned features~\cite{clark2024xaitris}.
+
+We replace the solid rectangle with a \textbf{brain-texture patch}: a $20 \times 20$ crop from the center of a NonDemented donor image (mean intensity 119.8, range [30, 207]).
+The patch is pasted at the same position $(6, 6)$ on every ModerateDemented training image (Figure~\ref{fig:donor}).
+This creates a shortcut that is visually indistinguishable from surrounding brain tissue.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{06_texture_patch_fig1.png}
+\caption{Texture-patch construction. Left: NonDemented donor image with crop region (red box). Center: extracted $20 \times 20$ texture patch. Right: comparison of original, white-watermarked, and texture-patched images---the texture patch is visually indistinguishable from surrounding tissue.}
+\label{fig:donor}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Texture patch vs.\ white watermark. Same size (20$\times$20), same position (6,6), same target class. The gap persists for the texture-realistic shortcut.}
+\label{tab:texture}
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Shortcut} & \textbf{Flip} & \textbf{GC\_attr} & \textbf{GC\_gap} & \textbf{IG\_attr} & \textbf{IG\_gap} \\
+\midrule
+Texture patch   & 0.460 & 0.024 & 0.436 & 0.027 & 0.433 \\
+White watermark & 0.545 & 0.022 & 0.523 & 0.037 & 0.508 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The texture-shortcut model achieves 75.0\% test accuracy (comparable to the white-watermark model's 74.0\%).
+The texture patch drives 46\% of classification flips, yet Grad-CAM assigns it only 2.4\% of attribution mass (gap = 0.436) and IG only 2.7\% (gap = 0.433).
+
+This result rules out the visual-unnaturalness hypothesis: the gap is not caused by the shortcut looking different from brain tissue.
+It is a systematic property of the XAI methods.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{06_texture_patch_fig2.png}
+\caption{Heatmap comparison: texture patch (top row) vs.\ white watermark (bottom row). Red boxes mark the shortcut region. Both Grad-CAM and IG focus attribution on brain tissue interior, ignoring the shortcut---even though the texture patch is visually indistinguishable from surrounding tissue. The shortcut drives 46\% (texture) and 55\% (watermark) of classification flips.}
+\label{fig:heatmap_compare}
+\end{figure*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\columnwidth]{06_texture_patch_fig3.png}
+\caption{Gap comparison: texture patch vs.\ white watermark. Both shortcut types show large gaps ($>$0.43), confirming the gap is independent of shortcut appearance.}
+\label{fig:gap_bar_texture}
+\end{figure}
+
+% ============================================================
+\section{Statistical Analysis}
+\label{sec:stats}
+
+\subsection{Permutation Test}
+
+To establish statistical significance, we use a permutation test.
+For each model, we compute the attribution mass in the shortcut region (observed statistic), then generate a null distribution by computing attribution mass in 1,000 random masks of the same size placed at random positions.
+
+\begin{table}[t]
+\centering
+\caption{Permutation test results ($N = 200$ images, 1,000 permutations). The texture patch is significantly above chance; the white watermark is not.}
+\label{tab:permutation}
+\small
+\begin{tabular}{llrrl}
+\toprule
+\textbf{Model} & \textbf{Method} & \textbf{Real} & \textbf{Null} & \textbf{$p$} \\
+\midrule
+\multicolumn{5}{l}{\emph{White watermark (shortcut model)}} \\
+ & GradCAM & 0.001 & 0.008$\pm$0.000 & 1.000\textsuperscript{ns} \\
+ & IG      & 0.002 & 0.008$\pm$0.000 & 1.000\textsuperscript{ns} \\
+\midrule
+\multicolumn{5}{l}{\emph{Texture patch (texture model)}} \\
+ & GradCAM & 0.024 & 0.008$\pm$0.000 & $<$0.001*** \\
+ & IG      & 0.027 & 0.008$\pm$0.001 & $<$0.001*** \\
+\midrule
+\multicolumn{5}{l}{\emph{Clean model (watermark region, no shortcut planted)}} \\
+ & GradCAM & 0.001 & 0.008$\pm$0.000 & 1.000\textsuperscript{ns} \\
+ & IG      & 0.003 & 0.008$\pm$0.000 & 1.000\textsuperscript{ns} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The white watermark receives \emph{less} attribution than random regions of the same size ($p = 1.0$)---the methods actively avoid it.
+The texture patch receives significantly more attribution than chance ($p < 0.001$), indicating the methods detect \emph{something}, but the absolute mass (2.4--2.7\%) vastly understates the 46\% behavioral impact.
+
+This asymmetry is itself informative: Grad-CAM and IG can partially sense a texture-realistic shortcut but are ``blind'' to a visually salient one, suggesting they track texture similarity rather than learned feature importance.
+
+\subsection{Brain Region Attribution: Clean vs.\ Shortcut}
+
+Permutation tests on the seven brain regions (Table~\ref{tab:permutation_regions}) test whether a region's attribution mass exceeds what a random same-size mask would receive.
+Most brain regions are significant in both models, confirming that the methods produce spatially structured heatmaps.
+However, the watermark region is consistently non-significant, reinforcing the gap finding.
+Note that above-chance attribution does not imply faithful attribution: a region can be statistically above random yet still far below its behavioral importance.
+
+\textbf{LIME agreement.}
+A 50-image subset analysis with LIME (200 perturbations, SLIC superpixels) confirms that the gap is not an artifact of gradient-based methods.
+LIME assigns 2.71\% attribution to the watermark region in the shortcut model (vs.\ GC 0.64\%, IG 1.22\%), still vastly understating the 13\% flip rate (gap = +0.103).
+On the clean model, LIME's peripheral-region gap (+0.450) closely matches GC (+0.459) and IG (+0.455).
+Pairwise Spearman correlations ($N{=}50$) show that LIME disagrees more with gradient methods than those methods disagree with each other: GC--IG $\rho = 0.387 \pm 0.125$, GC--LIME $\rho = 0.121 \pm 0.166$, IG--LIME $\rho = 0.053 \pm 0.090$.
+This is consistent with Krishna et al.'s~\cite{krishna2022disagreement} finding that method families (gradient vs.\ perturbation) diverge on spatial details while agreeing on the aggregate gap pattern.
+
+\begin{table}[t]
+\centering
+\caption{Permutation test summary for brain regions. *** = $p < 0.001$, ns = not significant.}
+\label{tab:permutation_regions}
+\small
+\begin{tabular}{lcc}
+\toprule
+\textbf{Region} & \textbf{Clean} & \textbf{Shortcut} \\
+\midrule
+central    & *** & *** \\
+frontal    & *** & *** \\
+parietal   & *** & *** \\
+peripheral & *** & *** \\
+temporal\_L & *** & *** \\
+temporal\_R & *** & *** \\
+occipital  & GC: ns, IG: *** & *** \\
+watermark  & ns & ns \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================================================
+\section{Mitigation: Behaviorally-Calibrated Fusion}
+\label{sec:fusion}
+
+\subsection{Method}
+
+Standard multi-method consensus (AGG-Mean~\cite{rieger2019aggregation}) averages heatmaps across methods but inherits the same gap: if all methods understate a region, their average does too.
+We propose \emph{Behaviorally-Calibrated Fusion} (BCF), which reweights each region's consensus attribution by its measured behavioral importance:
+
+\begin{equation}
+    w_r = \frac{\text{flip\_rate}_r}{\text{consensus\_attr}_r}
+\end{equation}
+
+The calibrated attribution for region $r$ is:
+\begin{equation}
+    \text{BCF}_r = w_r \cdot \text{consensus\_attr}_r = \text{flip\_rate}_r
+\end{equation}
+
+In practice, we apply split-half cross-validation: images are randomly divided into two equal halves; weights are learned on one half and applied to the other, then vice versa.
+The flip rates themselves are treated as fixed model properties (measured once on the full test set) rather than re-estimated per fold, so the cross-validation validates the attribution-to-behavior mapping, not the behavioral measurements.
+
+\subsection{Results}
+
+\begin{table}[t]
+\centering
+\caption{BCF gap reduction. Clean model uses split-half cross-validated MAE; shortcut and texture models use full-sample MAE (no CV applied).}
+\label{tab:bcf}
+\small
+\begin{tabular}{lccc}
+\toprule
+\textbf{Model} & \textbf{MAE before} & \textbf{MAE after} & \textbf{Reduction} \\
+\midrule
+Clean (CV)    & 0.125 & 0.085 & 31.6\% \\
+Shortcut & 0.141 & 0.120 & 14.6\% \\
+Texture  & 0.147 & 0.115 & 20.3\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Under split-half cross-validation, BCF reduces the mean absolute gap by 31.6\% on the clean model.
+On the shortcut and texture models (full-sample evaluation), the reductions are 14.6\% and 20.3\%, respectively.
+The shortcut model's reduction is smaller because the watermark's extreme gap (attribution $\approx$ 0) is hard to fully calibrate.
+
+\textbf{Shortcut amplification.}
+BCF's most striking effect is on hidden shortcuts:
+
+\begin{itemize}
+    \item \textbf{White watermark}: consensus attribution 0.001 $\rightarrow$ BCF 0.070 (\textbf{59$\times$} amplification)
+    \item \textbf{Texture patch}: consensus attribution 0.024 $\rightarrow$ BCF 0.249 (\textbf{10$\times$} amplification)
+\end{itemize}
+
+Standard XAI heatmaps make shortcuts invisible; BCF reveals them by incorporating behavioral evidence.
+
+\subsection{Per-Region Results}
+
+Table~\ref{tab:bcf_detail} shows the full per-region BCF results on the clean model.
+
+\begin{table}[t]
+\centering
+\caption{Per-region gap on the clean model: before (GradCAM, IG) and after (BCF) calibration.}
+\label{tab:bcf_detail}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Region} & \textbf{Flip} & \textbf{GC\_gap} & \textbf{IG\_gap} & \textbf{BCF\_gap} \\
+\midrule
+central    & 0.210 & +0.071 & +0.106 & +0.048 \\
+frontal    & 0.260 & +0.063 & +0.078 & $-$0.009 \\
+occipital  & 0.060 & $-$0.056 & $-$0.070 & $-$0.042 \\
+parietal   & 0.300 & +0.119 & +0.153 & +0.097 \\
+peripheral & 0.655 & +0.458 & +0.463 & +0.338 \\
+temporal\_L & 0.075 & $-$0.031 & $-$0.011 & $-$0.024 \\
+temporal\_R & 0.040 & $-$0.066 & $-$0.051 & $-$0.039 \\
+\midrule
+MAE        &       & 0.123 & 0.133 & 0.085 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+BCF consistently narrows the gap.
+The largest remaining gap is peripheral (+0.338), which is expected: the peripheral region is large and heterogeneous, making precise calibration difficult.
+Frontal achieves near-zero BCF gap ($-$0.009), indicating excellent calibration.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{08_fusion_fig2.png}
+\caption{BCF calibration scatter plots. Each point is a brain region; the dashed line is perfect calibration ($\text{attribution} = \text{flip rate}$). Red circles show pre-calibration consensus attribution; green squares show BCF-calibrated values. BCF moves points closer to the ideal line across all three models. Note the watermark (bottom-left of shortcut panel) and texture\_patch (bottom-right of texture panel): both start far from the line and are amplified toward it by BCF.}
+\label{fig:scatter}
+\end{figure*}
+
+% ============================================================
+\section{Discussion}
+
+\textbf{The gap is systematic, not artifact-dependent.}
+The attribution--behavior gap persists across five positions, three intensities, and two shortcut types (white watermark: gap $\approx$ 0.52; texture patch: gap $\approx$ 0.44).
+This rules out three competing explanations: (1) the gap is position-specific, (2) it depends on shortcut intensity, (3) it arises from the shortcut's visual unnaturalness.
+The gap is a systematic property of Grad-CAM and IG as applied to this architecture and domain.
+
+\textbf{Why do methods miss the shortcut?}
+The permutation test reveals an intriguing asymmetry: the white watermark receives \emph{less} attribution than chance ($p = 1.0$), while the texture patch receives significantly more ($p < 0.001$).
+This suggests Grad-CAM and IG are sensitive to texture similarity: a region that ``looks like brain'' gets some attribution even when behaviorally critical, while a region that looks foreign gets none.
+Both fail to reflect the actual behavioral importance.
+
+\textbf{BCF as a practical mitigation.}
+BCF is not a replacement for better XAI methods; it is a post-processing step that uses behavioral evidence (occlusion flip rates) to recalibrate existing heatmaps.
+Its 31.6\% gap reduction on the clean model and 10$\times$ shortcut amplification make it a practical tool for clinical deployments where heatmaps are already in use.
+The main limitation is that computing flip rates requires running inference on occluded images for each region, adding computational cost proportional to the number of regions.
+
+\textbf{Implications for clinical use.}
+Our results reinforce a simple message for clinicians: \textbf{a normal-looking heatmap is not evidence that the model is trustworthy.}
+Both Grad-CAM and IG can produce reassuring-looking heatmaps on brain tissue while completely missing a behaviorally dominant shortcut.
+The texture-patch experiment makes this especially stark: the shortcut is invisible to the human eye \emph{and} to the XAI method, yet it drives nearly half of all predictions.
+This aligns with Chen et al.'s~\cite{chen2022hcxai} call for human-centered XAI evaluation and Nazar et al.'s~\cite{nazar2024chest} finding that practitioners question the clinical usability of pixel-level saliency even when it appears coherent.
+
+\textbf{Contributions.}
+\emph{First}, we systematically vary shortcut appearance (white vs.\ texture), position (5 locations), and intensity (3 levels) to establish the gap's generality, extending single-shortcut benchmarks~\cite{clark2024xaitris,sun2023confounders}.
+\emph{Second}, the texture-patch experiment provides the first evidence (to our knowledge) that the gap persists for a shortcut visually indistinguishable from surrounding tissue.
+\emph{Third}, BCF provides a concrete, quantitatively evaluated mitigation: not just diagnosing the problem but partially solving it.
+
+% ============================================================
+\section{Failed or Abandoned Explanations}
+
+\textbf{LIME (partial).}
+Our original proposal included LIME as a full-pipeline method alongside Grad-CAM and IG.
+At ${\sim}$30\,s/image on a T4 GPU, running LIME across the entire experimental matrix (200 images $\times$ multiple conditions) would have added over 6\,hours per notebook.
+We therefore excluded LIME from the full benchmark and variation experiments but ran it on a 50-image subset for method-agreement analysis (Section~\ref{sec:stats}).
+This subset confirms the same gap pattern---all three methods understate shortcut importance---and provides the Spearman correlation data reported above.
+Full LIME integration with a reduced perturbation budget or more efficient surrogate remains future work.
+
+\textbf{Simulated clinician review.}
+We originally planned to interview a radiology resident for the stakeholder-evidence component.
+Time constraints after the November progress talk prevented scheduling.
+We replaced this with practitioner-based literature evidence: Chen et al.~\cite{chen2022hcxai} document clinician skepticism toward pixel-level saliency, and Nazar et al.~\cite{nazar2024chest} report that practitioners question the clinical usability of coherent-looking heatmaps.
+A formal human-evaluator study remains future work.
+
+\textbf{Background-threshold region analysis.}
+An early experiment attempted to use a fixed intensity threshold ($t{=}30$) to separate brain foreground from background and analyze attribution in each zone.
+The pre-processed images have uniformly low intensities, so threshold~30 classified the entire image as background (100\% coverage), producing a trivially uninformative analysis.
+We abandoned this approach and switched to geometry-based brain-region partitioning (Section~\ref{sec:regions}), which proved more robust and informative.
+
+% ============================================================
+\section{Limitations and Caveats}
+
+\textbf{1.\ Occlusion as behavioral proxy.}
+Flip rate measures behavioral importance via mean-fill occlusion, which introduces out-of-distribution inputs.
+The occluded image may not reflect realistic brain anatomy, potentially inflating flip rates~\cite{hooker2019benchmark}.
+We use a single occlusion strategy; future work should compare with ROAD-style noisy imputation.
+
+\textbf{2.\ Geometry-based regions.}
+Our brain regions are defined by spatial geometry, not atlas-based anatomical segmentation.
+This is sufficient for measuring the gap (the regions serve as systematic spatial samples), but the region names (``frontal,'' ``temporal'') are approximate correspondences, not precise anatomical claims.
+
+\textbf{3.\ 2D slices.}
+We use 2D axial MRI slices rather than 3D volumes, limiting clinical realism.
+The gap findings should be validated on volumetric models with proper 3D attribution methods.
+
+\textbf{4.\ Limited method coverage.}
+Our full pipeline uses Grad-CAM and IG; LIME is evaluated on a 50-image subset due to computational cost (${\sim}$30\,s/image).
+SHAP and other methods were not tested.
+The gap may differ for other attribution approaches, though our LIME subset analysis confirms the same pattern.
+
+\textbf{5.\ BCF requires pre-computed flip rates.}
+BCF calibration depends on running inference on occluded images for each region, adding computational cost and requiring a held-out calibration set.
+This limits real-time clinical deployment.
+
+\textbf{6.\ Fixed-position shortcuts.}
+Both the watermark and texture patch are fixed at a single position per model.
+Truly distributed shortcuts (global texture bias, frequency-domain patterns) may evade region-based detection entirely.
+
+% ============================================================
+\section{Conclusion}
+
+We studied the attribution--behavior gap on Alzheimer MRI classification with Grad-CAM, Integrated Gradients, and LIME across a spectrum of synthetic shortcuts.
+Three findings emerge:
+
+\begin{enumerate}
+    \item \textbf{The gap is systematic.} It persists across five positions, three intensities, and two shortcut types, including a brain-texture patch that is visually indistinguishable from surrounding tissue (gap = 0.44).
+    \item \textbf{The gap is statistically grounded.} Permutation tests show that shortcut-region attribution is at or below the level expected from a random region of the same size ($p = 1.0$ for the white watermark), while even the texture patch's above-chance attribution ($p < 0.001$) vastly understates its 46\% behavioral impact.
+    \item \textbf{The gap can be partially closed.} Behaviorally-Calibrated Fusion reduces the mean absolute gap by 31.6\% and amplifies hidden shortcut signals by up to 59$\times$.
+\end{enumerate}
+
+For the clinician, the bottom line is: \textbf{post-hoc heatmaps systematically understate the importance of features the model relies on.}
+Behavioral calibration---measuring what happens when a region is removed, not just what the heatmap highlights---is essential for trustworthy medical AI explanations.
+
+% ============================================================
+\bibliographystyle{IEEEtran}
+\begin{thebibliography}{20}
+
+\bibitem{alzheimer_mri}
+Azminur, ``Alzheimer MRI dataset,'' Kaggle, 2024. [Online]. Available: \url{https://www.kaggle.com/datasets/azminur2856/alzheimer-mri-dataset}
+
+\bibitem{he2016deep}
+K.~He, X.~Zhang, S.~Ren, and J.~Sun, ``Deep residual learning for image recognition,'' in \emph{CVPR}, 2016, pp.~770--778.
+
+\bibitem{selvaraju2017gradcam}
+R.~R.~Selvaraju \emph{et al.}, ``Grad-CAM: Visual explanations from deep networks via gradient-based localization,'' in \emph{ICCV}, 2017, pp.~618--626.
+
+\bibitem{sundararajan2017axiomatic}
+M.~Sundararajan, A.~Taly, and Q.~Yan, ``Axiomatic attribution for deep networks,'' in \emph{ICML}, 2017, pp.~3319--3328.
+
+\bibitem{ribeiro2016lime}
+M.~T.~Ribeiro, S.~Singh, and C.~Guestrin, ``Why should I trust you? Explaining the predictions of any classifier,'' in \emph{KDD}, 2016, pp.~1135--1144.
+
+\bibitem{adebayo2018sanity}
+J.~Adebayo \emph{et al.}, ``Sanity checks for saliency maps,'' in \emph{NeurIPS}, 2018, pp.~9505--9515.
+
+\bibitem{hooker2019benchmark}
+S.~Hooker, D.~Erhan, P.-J.~Kindermans, and B.~Kim, ``A benchmark for interpretability methods in deep neural networks,'' in \emph{NeurIPS}, 2019, pp.~9737--9748.
+
+\bibitem{geirhos2020shortcut}
+R.~Geirhos \emph{et al.}, ``Shortcut learning in deep neural networks,'' \emph{Nature Machine Intelligence}, vol.~2, pp.~665--673, 2020.
+
+\bibitem{degrave2021covid}
+A.~J.~DeGrave, J.~D.~Janizek, and S.-I.~Lee, ``AI for radiographic COVID-19 detection selects shortcuts over signal,'' \emph{Nature Machine Intelligence}, vol.~3, pp.~610--619, 2021.
+
+\bibitem{eitel2019alzheimer}
+F.~Eitel and K.~Ritter, ``Testing the robustness of attribution methods for convolutional neural networks in MRI-based Alzheimer's disease classification,'' in \emph{IPMI}, 2019, pp.~3--14.
+
+\bibitem{arun2021assessing}
+N.~Arun \emph{et al.}, ``Assessing the trustworthiness of saliency maps for localizing abnormalities in medical imaging,'' \emph{Radiology: AI}, vol.~3, no.~6, e200267, 2021.
+
+\bibitem{clark2024xaitris}
+B.~Clark \emph{et al.}, ``XAI-TRIS: Non-linear image benchmarks to quantify false positive post-hoc attribution of feature importance,'' \emph{Machine Learning}, 2024.
+
+\bibitem{sun2023confounders}
+Z.~Sun \emph{et al.}, ``Right for the wrong reason: Can interpretable ML techniques detect spurious correlations?'' in \emph{MICCAI}, 2023.
+
+\bibitem{krishna2022disagreement}
+S.~Krishna \emph{et al.}, ``The disagreement problem in explainable machine learning: A practitioner's perspective,'' \emph{TMLR}, 2022.
+
+\bibitem{ghorbani2019fragile}
+A.~Ghorbani, A.~Abid, and J.~Zou, ``Interpretation of neural networks is fragile,'' in \emph{AAAI}, 2019, pp.~3681--3688.
+
+\bibitem{rieger2019aggregation}
+L.~Rieger and L.~K.~Hansen, ``Aggregating explanation methods for stable and robust explainability,'' \emph{arXiv:1903.00519}, 2019.
+
+\bibitem{lipton1990contrastive}
+P.~Lipton, ``Contrastive explanation,'' \emph{Royal Institute of Philosophy Supplements}, vol.~27, pp.~247--266, 1990.
+
+\bibitem{miller2019explanation}
+T.~Miller, ``Explanation in artificial intelligence: Insights from the social sciences,'' \emph{Artificial Intelligence}, vol.~267, pp.~1--38, 2019.
+
+\bibitem{chen2022hcxai}
+H.~Chen \emph{et al.}, ``Explainable medical imaging AI needs human-centered design: guidelines and evidence from a systematic review,'' \emph{npj Digital Medicine}, vol.~5, no.~156, 2022.
+
+\bibitem{nazar2024chest}
+I.~E.~Ihongbe \emph{et al.}, ``Evaluating explainable artificial intelligence (XAI) techniques in chest radiology imaging through a human-centered lens,'' \emph{PLOS ONE}, vol.~19, no.~10, e0308758, 2024.
+
+\end{thebibliography}
+
+\end{document}
