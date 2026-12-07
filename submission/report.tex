@@ -25,7 +25,7 @@ Post-hoc explanation methods are deployed in medical AI to justify predictions, 
 We study this question on a ResNet-18 Alzheimer severity classifier (four classes, ${\sim}$40k MRI slices) with Grad-CAM, Integrated Gradients (IG), and a LIME subset analysis.
 In a controlled benchmark, we plant synthetic shortcuts---a white watermark and a brain-texture patch---whose location and behavioral impact are exactly known, and measure the \emph{attribution--behavior gap}: the difference between a feature's flip rate (behavioral importance) and the attribution mass it receives.
 Across five positions, three intensities, and two shortcut appearances (solid white vs.\ real MRI texture), the gap persists: the texture patch drives 46\% of classification flips yet receives only 2.4\% of Grad-CAM attribution (gap = 0.44).
-Permutation tests confirm that XAI methods assign the shortcut region significantly less attribution than its behavioral importance warrants ($p < 0.001$).
+Permutation tests (upper-tail, attribution vs.\ random same-size mask) show the white watermark does not exceed chance ($p = 1.0$), while the texture patch, though above chance ($p < 0.001$), captures only a fraction of its behavioral impact.
 To close this gap, we propose \emph{Behaviorally-Calibrated Fusion} (BCF), which reweights multi-method consensus heatmaps by region-level flip rates.
 BCF reduces the mean absolute gap by 31.6\% on the clean model and amplifies the hidden texture-patch signal by $10\times$ (from 0.024 to 0.249).
 Our results establish the attribution--behavior gap as a systematic property of post-hoc methods, independent of shortcut appearance, and demonstrate that behavioral calibration can partially close it.
@@ -303,7 +303,7 @@ It is a systematic property of the XAI methods.
 
 \subsection{Permutation Test}
 
-To establish statistical significance, we use a permutation test.
+To characterize shortcut-region attribution relative to chance, we use a one-sided (upper-tail) permutation test.
 For each model, we compute the attribution mass in the shortcut region (observed statistic), then generate a null distribution by computing attribution mass in 1,000 random masks of the same size placed at random positions.
 
 \begin{table}[t]
@@ -469,7 +469,7 @@ This rules out three competing explanations: (1) the gap is position-specific, (
 The gap is a systematic property of Grad-CAM and IG as applied to this architecture and domain.
 
 \textbf{Why do methods miss the shortcut?}
-The permutation test reveals an intriguing asymmetry: the white watermark receives \emph{less} attribution than chance ($p = 1.0$), while the texture patch receives significantly more ($p < 0.001$).
+The permutation test reveals an intriguing asymmetry: the white watermark does not exceed chance attribution ($p = 1.0$, upper-tail test), while the texture patch does ($p < 0.001$).
 This suggests Grad-CAM and IG are sensitive to texture similarity: a region that ``looks like brain'' gets some attribution even when behaviorally critical, while a region that looks foreign gets none.
 Both fail to reflect the actual behavioral importance.
 

@@ -80,9 +80,9 @@ This figure makes it visual. The red boxes mark where the shortcut is. Both Grad
 
 ## Slide 11: Permutation Tests (60 s)
 
-Moving to Stage 2, we test statistical significance using permutation tests. For each shortcut region, we compare its real attribution mass against 1,000 random masks of the same size.
+Moving to Stage 2, we use one-sided permutation tests to characterize shortcut-region attribution relative to chance. For each shortcut region, we compare its real attribution mass against 1,000 random masks of the same size — an upper-tail test asking whether attribution exceeds random.
 
-The white watermark gets p equals 1.0 — its attribution is actually below random chance. The methods actively avoid it. The texture patch gets p less than 0.001 — its attribution is above random. So the methods do detect something there. But 2.4% attribution for a feature causing 46% of predictions is still a massive understatement. The methods seem to track texture similarity rather than learned importance.
+The white watermark gets p equals 1.0 — its attribution does not exceed what a random same-size region would receive. The texture patch gets p less than 0.001 — its attribution is above random. So the methods do detect something there. But 2.4% attribution for a feature causing 46% of predictions is still a massive understatement. The methods seem to track texture similarity rather than learned importance.
 
 Importantly, our LIME subset analysis on 50 images confirms the same pattern — all three methods understate the shortcut region. LIME assigns only 2.7% attribution to the watermark in the shortcut model, still vastly understating the 13% flip rate. Pairwise Spearman correlations show GradCAM-IG agreement at rho 0.39, but GradCAM-LIME at only 0.12 and IG-LIME at 0.05 — LIME disagrees more with gradient methods than they disagree with each other, consistent with Krishna et al.'s disagreement finding, but all three agree on the gap.
 
@@ -104,7 +104,7 @@ This scatter plot shows before and after. The dashed line is perfect calibration
 
 ## Slide 14: Key Findings (45 s)
 
-To summarize our three findings. First, the gap is systematic — it persists across positions, intensities, and shortcut types, confirming H1 and H2. Second, it's statistically grounded — permutation tests show the white watermark gets less attribution than a random same-size region, and even the texture patch's above-chance attribution vastly understates its behavioral role. Third, BCF partially closes the gap, with up to 31.6% reduction, confirming H3.
+To summarize our three findings. First, the gap is systematic — it persists across positions, intensities, and shortcut types, confirming H1 and H2. Second, it's statistically grounded — permutation tests show the white watermark does not exceed chance attribution, and even the texture patch's above-chance attribution vastly understates its behavioral role. Third, BCF partially closes the gap, with up to 31.6% reduction, confirming H3.
 
 The practical takeaway: a normal-looking heatmap is not evidence that the model is trustworthy. Clinicians should not assume that if a heatmap looks at the right brain regions, the model is making decisions for the right reasons.
 
