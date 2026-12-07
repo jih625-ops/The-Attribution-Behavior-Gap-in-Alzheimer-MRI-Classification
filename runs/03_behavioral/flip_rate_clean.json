@@ -1,0 +1,90 @@
+{
+  "central": {
+    "flip_rate": 0.20999999344348907,
+    "flip_rate_ci": {
+      "mean": 0.21,
+      "ci_lo": 0.155,
+      "ci_hi": 0.2701249999999999,
+      "n": 200
+    },
+    "mean_prob_drop": 0.19563068449497223,
+    "mask_fraction": 0.06297831632653061
+  },
+  "frontal": {
+    "flip_rate": 0.25999999046325684,
+    "flip_rate_ci": {
+      "mean": 0.26,
+      "ci_lo": 0.195,
+      "ci_hi": 0.32,
+      "n": 200
+    },
+    "mean_prob_drop": 0.2777541661262512,
+    "mask_fraction": 0.13805404974489796
+  },
+  "occipital": {
+    "flip_rate": 0.05999999865889549,
+    "flip_rate_ci": {
+      "mean": 0.06,
+      "ci_lo": 0.03,
+      "ci_hi": 0.1,
+      "n": 200
+    },
+    "mean_prob_drop": 0.059532859325408936,
+    "mask_fraction": 0.11810427295918367
+  },
+  "parietal": {
+    "flip_rate": 0.30000001192092896,
+    "flip_rate_ci": {
+      "mean": 0.3,
+      "ci_lo": 0.23,
+      "ci_hi": 0.36512499999999987,
+      "n": 200
+    },
+    "mean_prob_drop": 0.31688069477677344,
+    "mask_fraction": 0.09899154974489796
+  },
+  "peripheral": {
+    "flip_rate": 0.6549999713897705,
+    "flip_rate_ci": {
+      "mean": 0.655,
+      "ci_lo": 0.585,
+      "ci_hi": 0.715,
+      "n": 200
+    },
+    "mean_prob_drop": 0.6348150253295899,
+    "mask_fraction": 0.18799824617346939
+  },
+  "temporal_L": {
+    "flip_rate": 0.07500000298023224,
+    "flip_rate_ci": {
+      "mean": 0.075,
+      "ci_lo": 0.04,
+      "ci_hi": 0.11,
+      "n": 200
+    },
+    "mean_prob_drop": 0.07964220091700554,
+    "mask_fraction": 0.07770647321428571
+  },
+  "temporal_R": {
+    "flip_rate": 0.03999999910593033,
+    "flip_rate_ci": {
+      "mean": 0.04,
+      "ci_lo": 0.015,
+      "ci_hi": 0.065,
+      "n": 200
+    },
+    "mean_prob_drop": 0.050235206335783,
+    "mask_fraction": 0.0762515943877551
+  },
+  "watermark": {
+    "flip_rate": 0.0,
+    "flip_rate_ci": {
+      "mean": 0.0,
+      "ci_lo": 0.0,
+      "ci_hi": 0.0,
+      "n": 200
+    },
+    "mean_prob_drop": -0.0003911983966827393,
+    "mask_fraction": 0.007971938775510204
+  }
+}

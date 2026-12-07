@@ -1,0 +1,66 @@
+{
+  "wm_pos_top_left": {
+    "label": "pos=top_left",
+    "flip_rate": 0.5450000166893005,
+    "GradCAM_attr": 0.021601427661976275,
+    "IG_attr": 0.03740311700534695,
+    "GradCAM_gap": 0.5233985890273243,
+    "IG_gap": 0.5075968996839536
+  },
+  "wm_pos_top_right": {
+    "label": "pos=top_right",
+    "flip_rate": 0.5799999833106995,
+    "GradCAM_attr": 0.030886754798456425,
+    "IG_attr": 0.04063664143116129,
+    "GradCAM_gap": 0.5491132285122431,
+    "IG_gap": 0.5393633418795382
+  },
+  "wm_pos_bottom_left": {
+    "label": "pos=bottom_left",
+    "flip_rate": 0.6800000071525574,
+    "GradCAM_attr": 0.028171659305453775,
+    "IG_attr": 0.03737495040258751,
+    "GradCAM_gap": 0.6518283478471036,
+    "IG_gap": 0.6426250567499698
+  },
+  "wm_pos_bottom_right": {
+    "label": "pos=bottom_right",
+    "flip_rate": 0.6899999976158142,
+    "GradCAM_attr": 0.03280035381255839,
+    "IG_attr": 0.06264300994279093,
+    "GradCAM_gap": 0.6571996438032558,
+    "IG_gap": 0.6273569876730233
+  },
+  "wm_pos_center": {
+    "label": "pos=center",
+    "flip_rate": 0.41499999165534973,
+    "GradCAM_attr": 0.023905616394839284,
+    "IG_attr": 0.04570618425220608,
+    "GradCAM_gap": 0.39109437526051044,
+    "IG_gap": 0.36929380740314366
+  },
+  "wm_int_255": {
+    "label": "int=255",
+    "flip_rate": 0.5950000286102295,
+    "GradCAM_attr": 0.020775980863295244,
+    "IG_attr": 0.03660409399436732,
+    "GradCAM_gap": 0.5742240477469343,
+    "IG_gap": 0.5583959346158621
+  },
+  "wm_int_128": {
+    "label": "int=128",
+    "flip_rate": 0.28999999165534973,
+    "GradCAM_attr": 0.026447293023795285,
+    "IG_attr": 0.006113204652293214,
+    "GradCAM_gap": 0.26355269863155445,
+    "IG_gap": 0.28388678700305653
+  },
+  "wm_int_64": {
+    "label": "int=64",
+    "flip_rate": 0.029999999329447746,
+    "GradCAM_attr": 0.01461363244020365,
+    "IG_attr": 0.012704905951344518,
+    "GradCAM_gap": 0.015386366889244097,
+    "IG_gap": 0.017295093378103227
+  }
+}

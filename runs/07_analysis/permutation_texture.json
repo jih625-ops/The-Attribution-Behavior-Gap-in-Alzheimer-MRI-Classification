@@ -1,0 +1,18 @@
+{
+  "texture_patch_GradCAM": {
+    "region": "texture_patch",
+    "method": "GradCAM",
+    "real": 0.02364792998740687,
+    "null_mean": 0.007969237070298776,
+    "null_std": 0.0004152123380587212,
+    "p": 0.0
+  },
+  "texture_patch_IG": {
+    "region": "texture_patch",
+    "method": "IG",
+    "real": 0.027059228734495303,
+    "null_mean": 0.007969031853051523,
+    "null_std": 0.0004589211540500794,
+    "p": 0.0
+  }
+}

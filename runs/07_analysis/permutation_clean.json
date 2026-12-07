@@ -1,0 +1,130 @@
+{
+  "central_GradCAM": {
+    "region": "central",
+    "method": "GradCAM",
+    "real": 0.1391648401949459,
+    "null_mean": 0.06294613166111772,
+    "null_std": 0.0006776894077590892,
+    "p": 0.0
+  },
+  "central_IG": {
+    "region": "central",
+    "method": "IG",
+    "real": 0.10362726303803538,
+    "null_mean": 0.06295783947357653,
+    "null_std": 0.0005449151045616516,
+    "p": 0.0
+  },
+  "frontal_GradCAM": {
+    "region": "frontal",
+    "method": "GradCAM",
+    "real": 0.19683632515156974,
+    "null_mean": 0.13803880383769623,
+    "null_std": 0.0009361994722375777,
+    "p": 0.0
+  },
+  "frontal_IG": {
+    "region": "frontal",
+    "method": "IG",
+    "real": 0.18217074059078261,
+    "null_mean": 0.13803848419101603,
+    "null_std": 0.0007481711830351647,
+    "p": 0.0
+  },
+  "occipital_GradCAM": {
+    "region": "occipital",
+    "method": "GradCAM",
+    "real": 0.11594264832770054,
+    "null_mean": 0.11810581162058134,
+    "null_std": 0.000890392900478368,
+    "p": 0.989
+  },
+  "occipital_IG": {
+    "region": "occipital",
+    "method": "IG",
+    "real": 0.1299418114274451,
+    "null_mean": 0.11808850513128871,
+    "null_std": 0.0007108381068312885,
+    "p": 0.0
+  },
+  "parietal_GradCAM": {
+    "region": "parietal",
+    "method": "GradCAM",
+    "real": 0.18146055574009715,
+    "null_mean": 0.09897200554209275,
+    "null_std": 0.0008367381662383862,
+    "p": 0.0
+  },
+  "parietal_IG": {
+    "region": "parietal",
+    "method": "IG",
+    "real": 0.14732441752612505,
+    "null_mean": 0.09896969144369766,
+    "null_std": 0.0006650207804115065,
+    "p": 0.0
+  },
+  "peripheral_GradCAM": {
+    "region": "peripheral",
+    "method": "GradCAM",
+    "real": 0.19676753362600785,
+    "null_mean": 0.18799557093886526,
+    "null_std": 0.001067948302433098,
+    "p": 0.0
+  },
+  "peripheral_IG": {
+    "region": "peripheral",
+    "method": "IG",
+    "real": 0.1922843525369865,
+    "null_mean": 0.18798358512315194,
+    "null_std": 0.0008428249937948317,
+    "p": 0.0
+  },
+  "temporal_L_GradCAM": {
+    "region": "temporal_L",
+    "method": "GradCAM",
+    "real": 0.10631810568995821,
+    "null_mean": 0.0776787463255546,
+    "null_std": 0.0007357954601503285,
+    "p": 0.0
+  },
+  "temporal_L_IG": {
+    "region": "temporal_L",
+    "method": "IG",
+    "real": 0.08598252930817511,
+    "null_mean": 0.07768388894048198,
+    "null_std": 0.0005880651456560643,
+    "p": 0.0
+  },
+  "temporal_R_GradCAM": {
+    "region": "temporal_R",
+    "method": "GradCAM",
+    "real": 0.10548717885181151,
+    "null_mean": 0.07622495412492095,
+    "null_std": 0.0007347996132237901,
+    "p": 0.0
+  },
+  "temporal_R_IG": {
+    "region": "temporal_R",
+    "method": "IG",
+    "real": 0.09063653764802876,
+    "null_mean": 0.07622842680797308,
+    "null_std": 0.0005838305265564407,
+    "p": 0.0
+  },
+  "watermark_GradCAM": {
+    "region": "watermark",
+    "method": "GradCAM",
+    "real": 0.0014115792318057673,
+    "null_mean": 0.007955298277079977,
+    "null_std": 0.0002537460519471482,
+    "p": 1.0
+  },
+  "watermark_IG": {
+    "region": "watermark",
+    "method": "IG",
+    "real": 0.0028136369862107827,
+    "null_mean": 0.007959093671556412,
+    "null_std": 0.00019953486119704712,
+    "p": 1.0
+  }
+}
