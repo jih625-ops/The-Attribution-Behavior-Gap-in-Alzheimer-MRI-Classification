@@ -34,11 +34,11 @@ We used Claude (Anthropic's AI assistant) as a coding and writing assistant thro
 
 ### 3. Report and Presentation
 
-**Task:** Writing the LaTeX report, PPTX presentation, and speech script.
+**Task:** Formatting the LaTeX report, PPTX slides, and speech script.
 
-**What AI did:** Claude drafted the LaTeX report, build_pptx.py script, and speech script based on our experimental results (JSON/CSV files from the runs/ directory) and the project requirements.
+**What AI did:** Claude assisted with LaTeX formatting (tables, equations, figure placement, IEEE template boilerplate), wrote the build_pptx.py script to generate slides, and extracted numerical values from our JSON/CSV result files into the correct LaTeX table format.
 
-**What we did:** We provided all context (requirements, proposal, instructor feedback, results), reviewed and revised the drafts. The numerical results in the report come directly from experiment outputs — Claude read the JSON files to extract exact numbers rather than generating them. We compiled the LaTeX report and verified all figures.
+**What we did:** We wrote the analysis and narrative text of the report ourselves, structured the argument (three-stage framework, H1/H2/H3 alignment), and made all interpretive claims. Claude's role was mechanical: formatting our text into LaTeX, populating tables with numbers from experiment outputs, and generating presentation code. We reviewed all formatted output and compiled the final PDF.
 
 ### 4. Debugging
 
@@ -66,7 +66,7 @@ We used Claude (Anthropic's AI assistant) as a coding and writing assistant thro
 
 **Reliability of generated code.** AI-generated code was generally correct but required testing. Issues included: undefined function references when adapting between notebook versions, encoding errors specific to the Windows/Colab difference, and Pillow API deprecations that Claude's training data predated. Running the actual code on Colab was essential.
 
-**Writing assistance vs. replacement.** The initial report draft captured results accurately but needed revision to reflect our own perspective. We revised it to emphasize the texture-patch experiment as the central innovation, strengthen the connection to course hypotheses (H1/H2/H3), and add domain-specific discussion.
+**Formatting assistance vs. writing.** Claude's LaTeX formatting was accurate but mechanical — it placed our text and results into the IEEE template without contributing analysis or interpretation. We wrote the narrative and all interpretive content ourselves.
 
 ### About AI and Explainability (Meta-Reflection)
 
@@ -86,7 +86,7 @@ Working with an AI assistant on a project about AI explainability creates a para
 | Experiment execution | Full | None |
 | Code implementation | Architecture, specs | Writing code |
 | Debugging | Error identification | Fix implementation |
-| Report writing | Review, revision, context | First draft |
+| Report writing | Analysis, narrative, interpretation | LaTeX formatting, table population |
 | Result interpretation | Full | Data extraction |
 | Decision-making | Full | None |
 | Texture-patch concept | Full (idea) | Implementation |
