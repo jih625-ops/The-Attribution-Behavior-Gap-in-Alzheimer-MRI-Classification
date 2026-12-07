@@ -28,7 +28,7 @@ All notebooks are self-contained and run on **Google Colab** with data on Google
 
 ## Setup
 
-1. Upload the [Alzheimer MRI Dataset](https://www.kaggle.com/datasets/sachinkumar413/alzheimer-mri-dataset) to Google Drive at:
+1. Upload the [Alzheimer MRI Dataset](https://www.kaggle.com/datasets/azminur2856/alzheimer-mri-dataset/data) to Google Drive at:
    ```
    /content/drive/MyDrive/ECE 350 Project/Data/
    ```
