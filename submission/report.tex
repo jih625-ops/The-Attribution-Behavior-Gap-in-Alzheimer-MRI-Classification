@@ -330,7 +330,7 @@ For each model, we compute the attribution mass in the shortcut region (observed
 \end{tabular}
 \end{table}
 
-The white watermark receives \emph{less} attribution than random regions of the same size ($p = 1.0$)---the methods actively avoid it.
+The white watermark does not exceed chance attribution ($p = 1.0$, upper-tail test)---the methods fail to detect it.
 The texture patch receives significantly more attribution than chance ($p < 0.001$), indicating the methods detect \emph{something}, but the absolute mass (2.4--2.7\%) vastly understates the 46\% behavioral impact.
 
 This asymmetry is itself informative: Grad-CAM and IG can partially sense a texture-realistic shortcut but are ``blind'' to a visually salient one, suggesting they track texture similarity rather than learned feature importance.
